@@ -1,0 +1,31 @@
+- name: integration/become/sudo_flags_failure.yml
+  hosts: test-targets
+  tasks:
+
+    - name: Verify behaviour for bad sudo flags.
+      shell: whoami
+      become: true
+      ignore_errors: true
+      register: out
+      vars:
+        ansible_become_flags: --derps
+
+    - name: Verify raw module output.
+      vars:
+        sudo_option_invalid_regex: |-
+          (?x)
+          sudo:\ invalid\ option\ --\ '-'
+          | sudo:\ unrecognized\ option\ [`']--derps'
+          | invalid\ option\ provided  # sudo-rs
+      assert:
+        that:
+          - out.failed
+          - >-
+            'sudo: no such option: --derps' in out.msg
+            or out.module_stderr is match(sudo_option_invalid_regex)
+            or out.module_stdout is match(sudo_option_invalid_regex)
+        fail_msg: |
+          out={{ out }}
+  tags:
+    - sudo
+    - sudo_flags_failure
